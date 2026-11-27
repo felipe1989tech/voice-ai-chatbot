@@ -1,0 +1,6 @@
+openai>=1.0
+SpeechRecognition>=3.10
+PyAudio>=0.2.13
+gTTS>=2.3
+playsound==1.2.2
+python-dotenv>=1.0
