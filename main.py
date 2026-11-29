@@ -220,12 +220,44 @@ def falar(texto: str) -> None:
                 log.warning("Não foi possível apagar o áudio temporário: %s", erro)
 
 
+def verificar_microfone() -> bool:
+    """Testa se existe dispositivo de entrada antes de entrar no loop."""
+    try:
+        with sr.Microphone() as fonte:
+            dispositivo = getattr(fonte, "device", "padrão")
+            log.info("Microfone disponível (dispositivo: %s).", dispositivo)
+        return True
+    except AttributeError as erro:  # SpeechRecognition usa AttributeError para PyAudio ausente
+        log.error("PyAudio não encontrado (SpeechRecognition): %s", erro)
+        log.error("Instale em Linux: sudo apt install portaudio19-dev && pip install pyaudio")
+    except ImportError as erro:  # PyAudio ausente em versões antigas
+        log.error("PyAudio não encontrado: %s", erro)
+    except OSError as erro:  # sem dispositivo de entrada / pulseaudio parado
+        log.error("Nenhum dispositivo de entrada disponível: %s", erro)
+    except Exception as erro:  # noqa: BLE001 — falhas específicas de drivers
+        log.error("Falha ao abrir o microfone: %s", erro)
+    log.error("Em Linux instale: sudo apt install portaudio19-dev && pip install pyaudio")
+    log.error("Se estiver em container/VM, é preciso expor um dispositivo de áudio.")
+    return False
+
+
 def ouvir() -> str:
     """Escuta o microfone e devolve o texto reconhecido (minúsculo) ou '' se falhar."""
-    with sr.Microphone() as fonte:
-        log.info("Ouvindo...")
-        recognizer.adjust_for_ambient_noise(fonte)
-        audio = recognizer.listen(fonte)
+    try:
+        with sr.Microphone() as fonte:
+            log.info("Ouvindo...")
+            try:
+                recognizer.adjust_for_ambient_noise(fonte, duration=0.5)
+            except (OSError, sr.WaitTimeoutError) as erro:
+                log.warning("Não foi possível calibrar o ruído ambiente: %s", erro)
+            try:
+                audio = recognizer.listen(fonte, timeout=10, phrase_time_limit=15)
+            except sr.WaitTimeoutError:
+                log.info("Nenhuma fala detectada a tempo; tentando novamente.")
+                return ""
+    except (ImportError, OSError) as erro:
+        log.error("Falha ao acessar o microfone: %s", erro)
+        return ""
     try:
         comando = recognizer.recognize_google(audio, language=IDIOMA_FALA).lower()
         log.info("Você disse: %s", comando)
@@ -233,7 +265,7 @@ def ouvir() -> str:
     except sr.UnknownValueError:
         log.info("Não entendi o que você disse.")
     except sr.RequestError as erro:
-        log.error("Serviço de reconhecimento de voz indisponível: %s", erro)
+        log.error("Serviço de reconhecimento de voz indisponível (verifique a internet): %s", erro)
     return ""
 
 
@@ -243,6 +275,10 @@ def ouvir() -> str:
 def main() -> None:
     if not OPENAI_API_KEY:
         log.warning("OPENAI_API_KEY não encontrada no .env — as respostas da IA ficarão indisponíveis.")
+
+    if not verificar_microfone():
+        log.error("Encerrando: microfone indisponível.")
+        return
 
     print("=" * 54)
     print("CHATBOT DE VOZ".center(54))

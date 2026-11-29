@@ -37,6 +37,35 @@ pip install -r requirements.txt
 > No Linux, o PyAudio pode exigir `sudo apt install portaudio19-dev` antes do `pip install`.
 > Para a reprodução sem `pygame`, instale `ffmpeg` ou `pulseaudio-utils` no sistema.
 
+### 🩺 Solução de problemas (Linux)
+
+**`AttributeError: could not find pyaudio; check installation`**
+
+O `pip install -r requirements.txt` não conseguiu compilar o PyAudio porque faltam os
+headers do PortAudio. Instale a dependência do sistema e reinstale o PyAudio:
+
+```bash
+sudo apt update
+sudo apt install portaudio19-dev python3-pyaudio
+pip install --force-reinstall --no-cache-dir pyaudio
+```
+
+Se usar um **ambiente virtual**, instale o `portaudio19-dev` no sistema e rode o `pip`
+dentro do venv ativado. Depois confirme com:
+
+```bash
+python -c "import pyaudio; print(pyaudio.get_portaudio_version())"
+```
+
+**`OSError: No Default Input Device Available`**
+
+Não há dispositivo de entrada. Conecte um microfone (ou verifique o PulseAudio com
+`pactl list short sources`). Em containers/VMs é preciso expor o dispositivo de áudio.
+
+**`sr.RequestError: recognition connection failed`**
+
+O reconhecimento usa a API do Google e precisa de internet. Verifique a conexão/firewall.
+
 ## ⚙️ Configuração
 Copie `.env.example` para `.env` e coloque sua chave:
 ```env
@@ -84,6 +113,13 @@ cp .env.example .env   # then set OPENAI_API_KEY
 python main.py
 ```
 On Linux, PyAudio may require `sudo apt install portaudio19-dev` first.
+
+#### Troubleshooting (Linux)
+- `AttributeError: could not find pyaudio; check installation` → PyAudio failed to build.
+  Run `sudo apt install portaudio19-dev python3-pyaudio` and then
+  `pip install --force-reinstall --no-cache-dir pyaudio` (inside the activated venv).
+- `OSError: No Default Input Device Available` → no microphone; check `pactl list short sources`.
+- `sr.RequestError` → the Google Speech API needs an internet connection.
 
 ### Configuration
 Optional: `OPENAI_MODEL`, `SPEECH_LANGUAGE`, `VOICE_LANGUAGE`, `VOICE_NAME`, `VOICE_RATE`, `MAX_HISTORY`, `LOG_FILE`.
