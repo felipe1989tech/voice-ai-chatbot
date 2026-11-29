@@ -1,6 +1,14 @@
+# API e reconhecimento de voz
 openai>=1.0
 SpeechRecognition>=3.10
 PyAudio>=0.2.13
-gTTS>=2.3
-playsound==1.2.2
 python-dotenv>=1.0
+
+# Síntese neural pt-BR (voz principal)
+edge-tts>=6.0.0
+
+# Reprodução multiplataforma — substitui playsound (quebrava no Linux por GStreamer)
+pygame>=2.5.0
+
+# Fallback caso edge-tts não esteja disponível (sem playsound)
+gTTS>=2.3
