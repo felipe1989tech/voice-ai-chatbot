@@ -100,14 +100,16 @@ def responder(comando: str) -> str:
         log.error("Erro ao gerar resposta: %s", erro)
         return "Desculpe, ocorreu um erro ao processar sua mensagem."
 
-    # Só guarda no histórico quando houve resposta; limita custo e tamanho
+    # Só guarda no histórico quando houve resposta; limita custo e tamanho.
+    # Mantém um número par de mensagens para nunca cortar um par no meio.
     historico.extend([pergunta, {"role": "assistant", "content": texto}])
-    del historico[:-MAX_HISTORICO]
+    limite = max(2, MAX_HISTORICO - MAX_HISTORICO % 2)  # par e >= 2
+    del historico[:-limite]
     return texto
 
 
 # ---------------------------------------------------------------------------
-# Voz — edge-tts + reprodução multiplataforma (sem gTTS, sem playsound)
+# Voz — edge-tts (fallback gTTS) + reprodução multiplataforma, sem playsound
 # ---------------------------------------------------------------------------
 def _tocar_pygame(caminho: str) -> bool:
     """Toca o MP3 com pygame.mixer, disponível nos três sistemas."""
@@ -139,10 +141,13 @@ def _tocar_sistema(caminho: str) -> bool:
             ["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", caminho],
         ]
     elif sistema == "Windows":
+        # Atenção: System.Media.SoundPlayer só toca WAV; o áudio aqui é MP3.
+        # Por isso priorizamos players que suportam MP3 e, por fim, o player
+        # padrão do sistema via `start /wait`.
         comandos = [
-            ["powershell", "-NoProfile", "-Command",
-             f"(New-Object Media.SoundPlayer '{caminho}').PlaySync()"],
             ["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", caminho],
+            ["vlc", "-I", "dummy", "--play-and-exit", caminho],
+            ["cmd", "/c", "start", "", "/wait", caminho],
         ]
     else:  # Linux / BSD
         comandos = [
